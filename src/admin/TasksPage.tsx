@@ -27,7 +27,7 @@ export function TasksPage() {
   const tasks = useAsync(() => loadTasks({ archived: tab === 'archived' }), [tab === 'archived']);
   const occ = useAsync(
     () => (tab === 'overdue' ? loadOccurrences({ to: addDays(today, -1), status: ['open'] })
-      : tab === 'upcoming' ? loadOccurrences({ from: addDays(today, 1), status: ['open'] }) : Promise.resolve([] as Occurrence[])),
+      : tab === 'upcoming' ? loadOccurrences({ status: ['open'] }) : Promise.resolve([] as Occurrence[])),
     [tab, today],
   );
   // For the status column: every open occurrence, plus the rest from the last 90 days on
@@ -170,38 +170,69 @@ function Upcoming({ tasks, occ, byId, taskById, today, occByTask, tz }: {
   tasks: TaskFull[]; occ: Occurrence[]; byId: Map<string, Member>; taskById: Map<string, TaskFull>; today: string;
   occByTask?: Map<string, Occurrence[]>; tz: string;
 }) {
-  const from = addDays(today, 1);
+  // Now (anything still open from earlier, then today) and later (the next two weeks,
+  // plus the next date of anything that only comes up after that).
   const to = addDays(today, 14);
+  const horizon = addDays(today, 400);
   const days = new Map<string, TaskFull[]>();
+  const add = (d: string, t: TaskFull) => { if (!days.get(d)?.includes(t)) days.set(d, [...(days.get(d) ?? []), t]); };
   // "Repeat after it's done" tasks: the next date depends on when the current one is ticked.
   const expected = new Map<string, string>();
-  for (const t of tasks) for (const d of pendingDueDatesBetween(t, occByTask?.get(t.id) ?? [], from, to)) days.set(d, [...(days.get(d) ?? []), t]);
+  const overdue: Occurrence[] = [];
+  for (const o of occ) {
+    if (o.due_date < today) overdue.push(o);
+    else if (o.due_date <= to) add(o.due_date, taskById.get(o.task_id)!);
+  }
+  for (const t of tasks) for (const d of pendingDueDatesBetween(t, occByTask?.get(t.id) ?? [], today, to)) add(d, t);
   if (occByTask) for (const t of tasks) {
     const n = nextFloatingAfter(t, occByTask.get(t.id) ?? [], today, (ts) => localDateOf(ts, tz));
-    if (!n || n.date > to) continue;
-    days.set(n.date, [...(days.get(n.date) ?? []), t]);
+    if (!n || n.date > horizon) continue;
+    add(n.date, t);
     if (n.waiting) expected.set(`${n.date}:${t.id}`, 'Expected, once the current one is done');
   }
-  for (const o of occ) if (o.due_date <= to) {
-    const t = taskById.get(o.task_id)!;
-    if (!days.get(o.due_date)?.includes(t)) days.set(o.due_date, [...(days.get(o.due_date) ?? []), t]);
+  // Tasks with nothing in the next two weeks (monthly, yearly, far-off one-offs): show their next date.
+  const seen = new Set([...days.values()].flat().map((t) => t.id));
+  for (const t of tasks) if (!seen.has(t.id)) {
+    const futureOpen = (occByTask?.get(t.id) ?? []).filter((o) => o.status === 'open' && o.due_date > to)
+      .map((o) => o.due_date).sort()[0];
+    const next = futureOpen ?? pendingDueDatesBetween(t, occByTask?.get(t.id) ?? [], addDays(to, 1), horizon)[0];
+    if (next) add(next, t);
   }
   const sorted = [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
-  if (!sorted.length) return <div className="list"><div className="empty">Nothing scheduled in the next two weeks.</div></div>;
+  if (!sorted.length && !overdue.length) return <div className="list"><div className="empty">Nothing to do now or coming up.</div></div>;
+  const tomorrow = addDays(today, 1);
+  const heading = (d: string) => d === today ? `Today · ${formatDay(d)}` : d === tomorrow ? `Tomorrow · ${formatDay(d)}` : formatDay(d);
+  let laterShown = false;
   return (
     <div className="stack">
-      {sorted.map(([d, ts]) => (
-        <div key={d} className="stack" style={{ gap: 6 }}>
-          <h3>{formatDay(d)}</h3>
+      {overdue.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          <h3>Still open from earlier</h3>
           <div className="list">
-            {ts.sort((a, b) => a.priority - b.priority).map((t) => {
-              const note = expected.get(`${d}:${t.id}`);
-              return <TaskRow key={t.id} t={t} worker={byId.get(t.worker_id)}
-                sub={note ? <>{SLOT_ICON[t.time_slot]} {describeSchedule(t)} · {note}</> : undefined} />;
-            })}
+            {overdue.sort((a, b) => a.due_date.localeCompare(b.due_date)).map((o) => (
+              <TaskRow key={o.id} t={taskById.get(o.task_id)!} worker={byId.get(o.worker_id)}
+                sub={<>Was due {formatDay(o.due_date)}{o.attempt > 1 ? ' · sent back for a redo' : ''}</>} />
+            ))}
           </div>
         </div>
-      ))}
+      )}
+      {sorted.map(([d, ts]) => {
+        const later = d > to && !laterShown;
+        if (later) laterShown = true;
+        return (
+          <div key={d} className="stack" style={{ gap: 6 }}>
+            {later && <h2 style={{ marginTop: 8 }}>Later</h2>}
+            <h3>{heading(d)}</h3>
+            <div className="list">
+              {ts.sort((a, b) => a.priority - b.priority).map((t) => {
+                const note = expected.get(`${d}:${t.id}`);
+                return <TaskRow key={t.id} t={t} worker={byId.get(t.worker_id)}
+                  sub={note ? <>{SLOT_ICON[t.time_slot]} {describeSchedule(t)} · {note}</> : undefined} />;
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
