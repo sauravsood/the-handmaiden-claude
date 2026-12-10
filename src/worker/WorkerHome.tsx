@@ -11,6 +11,9 @@ import { Avatar, Photo, SLOT_ICON } from '../components/ui';
 import { useWorkerData } from './useWorkerData';
 import { SpeakButton, WorkerTask } from './WorkerTask';
 
+const SETTLE_MS = 2500;
+const TAP_LOCK_MS = 600;
+
 const SLOT_ORDER: Record<string, number> = { morning: 0, afternoon: 1, evening: 2, anytime: 3 };
 
 export function WorkerHome() {
@@ -23,8 +26,29 @@ export function WorkerHome() {
   const [celebrate, setCelebrate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toastTimer = useRef<number>(0);
+  // Ticked tiles stay where they are (shown as done) so the next tile never
+  // slides under the worker's finger. They leave together once the worker has
+  // stopped ticking for SETTLE_MS, and taps are ignored for a moment after that.
+  const [settling, setSettling] = useState<Set<string>>(new Set());
+  const settleTimer = useRef<number>(0);
+  const lockUntil = useRef(0);
 
-  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  useEffect(() => () => { window.clearTimeout(toastTimer.current); window.clearTimeout(settleTimer.current); }, []);
+
+  const restartSettle = () => {
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      setSettling(new Set());
+      lockUntil.current = Date.now() + TAP_LOCK_MS;
+    }, SETTLE_MS);
+  };
+  const holdInPlace = (occId: string) => {
+    setSettling((s) => new Set(s).add(occId));
+    restartSettle();
+  };
+  /** Any tap while tiles are held keeps them held, so nothing moves mid-tapping. */
+  const onGridTap = () => { if (settling.size) restartSettle(); };
+  const release = (occId: string) => setSettling((s) => { const n = new Set(s); n.delete(occId); return n; });
 
   // "This week" / "This month" tasks always show below today's, under 🗓️; on
   // their last day they join today's list.
@@ -36,8 +60,10 @@ export function WorkerHome() {
       || SLOT_ORDER[ta?.time_slot ?? 'anytime'] - SLOT_ORDER[tb?.time_slot ?? 'anytime']
       || (ta?.exact_time ?? '').localeCompare(tb?.exact_time ?? '');
   };
-  const todo = occ.filter((o) => o.status === 'open' && !isLater(o)).sort(byOrder);
-  const later = occ.filter((o) => o.status === 'open' && isLater(o))
+  const shown = (o: Occurrence) => o.status === 'open' || settling.has(o.id);
+  const openCount = occ.filter((o) => o.status === 'open' && !isLater(o)).length;
+  const todo = occ.filter((o) => shown(o) && !isLater(o)).sort(byOrder);
+  const later = occ.filter((o) => shown(o) && isLater(o))
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || byOrder(a, b));
 
   /** Completes a task. Tasks that need a photo open their page instead. */
@@ -45,9 +71,10 @@ export function WorkerHome() {
     const t = tasks.get(o.task_id);
     if (t?.photo_required && !photo) { nav(`/w/task/${o.id}?camera=1`); return; }
     setError(null);
+    if (!id) holdInPlace(o.id);
     data.markLocal(o.id, { status: 'done', done_at: new Date().toISOString() });
     setCelebrate(true);
-    window.setTimeout(() => setCelebrate(false), 900);
+    window.setTimeout(() => setCelebrate(false), 700);
     try {
       const res = await completeOccurrence({ occurrenceId: o.id, householdId: household.id, photo, steps });
       if (res === 'queued') data.setQueued((q) => new Set(q).add(o.id));
@@ -55,16 +82,24 @@ export function WorkerHome() {
       window.clearTimeout(toastTimer.current);
       toastTimer.current = window.setTimeout(() => setToast(null), 5000);
     } catch (e) {
+      release(o.id);
       data.markLocal(o.id, { status: 'open', done_at: null });
       setError(errorText(e));
     }
     if (id) nav('/w');
   };
 
+  /** Ticks from the home grid; ignored while the grid is re-arranging. */
+  const tick = (o: Occurrence) => {
+    if (Date.now() < lockUntil.current || o.status !== 'open') return;
+    finish(o);
+  };
+
   const undo = async () => {
     if (!toast) return;
     const occId = toast.id;
     setToast(null);
+    release(occId);
     if (toast.queued) return; // still on the phone; nothing reached the server
     const { error: e } = await supabase.rpc('undo_completion', { p_id: occId });
     if (e) setError(errorText(new Error(e.message)));
@@ -89,16 +124,16 @@ export function WorkerHome() {
       <header className="w-top">
         <Avatar member={member} />
         <ProfileMenu />
-        <div className="count" aria-label={`${todo.length} tasks left`}>
-          {todo.length === 0 && data.loaded ? '🎉' : <>{todo.length} <span aria-hidden="true">🧹</span></>}
+        <div className="count" aria-label={`${openCount} tasks left`}>
+          {openCount === 0 && data.loaded ? '🎉' : <>{openCount} <span aria-hidden="true">🧹</span></>}
         </div>
       </header>
       {data.offline && <div className="w-note" role="status"><span style={{ fontSize: 28 }}>📵</span><span>No internet. Ticks are saved and sent later.</span></div>}
       {error && <div className="error" role="alert">{error}</div>}
 
       {todo.length > 0 && (
-        <div className="w-grid">
-          {todo.map((o) => <Tile key={o.id} o={o} t={tasks.get(o.task_id)} today={today} onOpen={() => nav(`/w/task/${o.id}`)} onTick={() => finish(o)} />)}
+        <div className="w-grid" onPointerDown={onGridTap}>
+          {todo.map((o) => <Tile key={o.id} o={o} t={tasks.get(o.task_id)} today={today} onOpen={() => nav(`/w/task/${o.id}`)} onTick={o.status === 'open' ? () => tick(o) : undefined} />)}
         </div>
       )}
       {data.loaded && todo.length === 0 && (
@@ -108,8 +143,8 @@ export function WorkerHome() {
       {data.loaded && later.length > 0 && (
         <>
           <div className="w-section" aria-label="Extra, when you have time"><span>🗓️</span></div>
-          <div className="w-grid">
-            {later.map((o) => <Tile key={o.id} o={o} t={tasks.get(o.task_id)} today={today} onOpen={() => nav(`/w/task/${o.id}`)} onTick={() => finish(o)} />)}
+          <div className="w-grid" onPointerDown={onGridTap}>
+            {later.map((o) => <Tile key={o.id} o={o} t={tasks.get(o.task_id)} today={today} onOpen={() => nav(`/w/task/${o.id}`)} onTick={o.status === 'open' ? () => tick(o) : undefined} />)}
           </div>
         </>
       )}
