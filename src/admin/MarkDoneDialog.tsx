@@ -3,7 +3,7 @@ import { useMe } from '../auth';
 import { uploadPhoto } from '../lib/media';
 import { errorText, must, supabase } from '../lib/supabase';
 import type { Occurrence } from '../lib/types';
-import { ErrorBox, Modal, PhotoInput } from '../components/ui';
+import { BusyButton, ErrorBox, Modal, PhotoInput } from '../components/ui';
 
 /** True when someone other than the assigned worker (an admin) ticked it. */
 export function doneByAdmin(o: Pick<Occurrence, 'status' | 'done_by' | 'worker_id'>) {
@@ -62,7 +62,7 @@ export function MarkDoneDialog({ o, title, workerName, onClose, onDone }: {
       </div>
       <ErrorBox error={error} />
       <div className="row">
-        <button className="primary" disabled={busy} onClick={run}>{busy ? 'Saving…' : '✓ Mark as done'}</button>
+        <BusyButton className="primary" busy={busy} onClick={run} busyLabel="Saving…">✓ Mark as done</BusyButton>
         <button onClick={onClose}>Cancel</button>
       </div>
     </Modal>

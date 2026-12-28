@@ -4,7 +4,7 @@ import { formatDateTime } from '../lib/dates';
 import { uploadPhoto } from '../lib/media';
 import { errorText, must, supabase } from '../lib/supabase';
 import type { Comment, Member } from '../lib/types';
-import { Avatar, ErrorBox, Photo, PhotoInput } from '../components/ui';
+import { Avatar, BusyButton, ErrorBox, Photo, PhotoInput } from '../components/ui';
 
 const KIND: Record<Comment['kind'], { label: string; cls: string }> = {
   comment: { label: '', cls: '' },
@@ -67,7 +67,7 @@ export function CommentList({ comments, members, taskId, occurrenceId, onAdded }
         <textarea id={`cm-${occurrenceId ?? taskId}`} placeholder="Add a comment" value={body} onChange={(e) => setBody(e.target.value)} style={{ minHeight: 60 }} />
         <div className="row">
           <PhotoInput onPick={([f]) => setPhoto(f)}><button type="button" className="small">{photo ? `📷 ${photo.name.slice(0, 18)}` : '📷 Attach photo'}</button></PhotoInput>
-          <button className="small primary" disabled={busy || (!body.trim() && !photo)}>Comment</button>
+          <BusyButton className="small primary" busy={busy} disabled={!body.trim() && !photo}>Comment</BusyButton>
         </div>
         <ErrorBox error={error} />
       </form>

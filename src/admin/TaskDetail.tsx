@@ -8,7 +8,7 @@ import { describeSchedule, formatDay } from '../lib/schedule';
 import { must, supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import type { Comment, Task, TaskRevision } from '../lib/types';
-import { Avatar, ErrorBox, Loading, Photo, PRIORITY_LABEL, SLOT_ICON, SLOT_LABEL, StatusPill } from '../components/ui';
+import { Avatar, BusyButton, ErrorBox, Loading, Photo, PRIORITY_LABEL, SLOT_ICON, SLOT_LABEL, StatusPill } from '../components/ui';
 import { CommentList } from './CommentList';
 
 export function TaskDetail() {
@@ -57,7 +57,7 @@ export function TaskDetail() {
           <Link className="btn" to={`/admin/tasks/new?copy=${t.id}`}>Duplicate</Link>
           {!t.archived_at && <Link className="btn primary" to={`/admin/tasks/${t.id}/edit`}>Edit</Link>}
           {!t.archived_at && (confirmArchive
-            ? <button className="danger" onClick={async () => { await archiveTask(t.id); nav('/admin/tasks'); }}>Confirm archive</button>
+            ? <BusyButton className="danger" onClick={async () => { await archiveTask(t.id); nav('/admin/tasks'); }} busyLabel="Archiving…">Confirm archive</BusyButton>
             : <button onClick={() => setConfirmArchive(true)}>Archive</button>)}
         </div>
       </div>

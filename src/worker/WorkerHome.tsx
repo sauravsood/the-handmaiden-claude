@@ -7,7 +7,7 @@ import { completeOccurrence } from '../lib/offline';
 import { canSpeak } from '../lib/speech';
 import { errorText, supabase } from '../lib/supabase';
 import type { Occurrence, TaskFull } from '../lib/types';
-import { Avatar, Photo, SLOT_ICON } from '../components/ui';
+import { Avatar, BusyButton, Loading, Photo, SLOT_ICON } from '../components/ui';
 import { useWorkerData } from './useWorkerData';
 import { SpeakButton, WorkerTask } from './WorkerTask';
 
@@ -98,17 +98,22 @@ export function WorkerHome() {
   const undo = async () => {
     if (!toast) return;
     const occId = toast.id;
-    setToast(null);
+    window.clearTimeout(toastTimer.current);
     release(occId);
-    if (toast.queued) return; // still on the phone; nothing reached the server
-    const { error: e } = await supabase.rpc('undo_completion', { p_id: occId });
-    if (e) setError(errorText(new Error(e.message)));
-    data.reload();
+    if (toast.queued) { setToast(null); return; } // still on the phone; nothing reached the server
+    // The toast keeps a spinner until the task is back on the grid.
+    try {
+      const { error: e } = await supabase.rpc('undo_completion', { p_id: occId });
+      if (e) setError(errorText(new Error(e.message)));
+      await data.reload();
+    } finally {
+      setToast(null);
+    }
   };
 
   if (id) {
     const o = occ.find((x) => x.id === id);
-    if (!data.loaded) return <div className="worker" />;
+    if (!data.loaded) return <div className="worker"><Loading /></div>;
     if (!o || !tasks.get(o.task_id)) { nav('/w', { replace: true }); return null; }
     return (
       <WorkerTask
@@ -131,6 +136,7 @@ export function WorkerHome() {
       {data.offline && <div className="w-note" role="status"><span style={{ fontSize: 28 }}>📵</span><span>No internet. Ticks are saved and sent later.</span></div>}
       {error && <div className="error" role="alert">{error}</div>}
 
+      {!data.loaded && todo.length === 0 && later.length === 0 && <Loading />}
       {todo.length > 0 && (
         <div className="w-grid" onPointerDown={onGridTap}>
           {todo.map((o) => <Tile key={o.id} o={o} t={tasks.get(o.task_id)} today={today} onOpen={() => nav(`/w/task/${o.id}`)} onTick={o.status === 'open' ? () => tick(o) : undefined} />)}
@@ -154,7 +160,7 @@ export function WorkerHome() {
       {toast && (
         <div className="w-toast" role="status">
           <span>{toast.queued ? '📵 ✅' : '✅'}</span>
-          <button onClick={undo} aria-label="Undo">↩</button>
+          <BusyButton onClick={undo} aria-label="Undo">↩</BusyButton>
         </div>
       )}
     </div>

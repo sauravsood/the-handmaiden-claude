@@ -9,7 +9,7 @@ import { formatDay } from '../lib/schedule';
 import { errorText, must, supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import type { Comment, Occurrence, OccurrenceAttempt, Task } from '../lib/types';
-import { Avatar, ErrorBox, Loading, Modal, Photo, StatusPill } from '../components/ui';
+import { Avatar, BusyButton, ErrorBox, Loading, Modal, Photo, StatusPill } from '../components/ui';
 import { CommentList } from './CommentList';
 import { doneByAdmin, MarkDoneDialog } from './MarkDoneDialog';
 
@@ -188,7 +188,7 @@ function ActionDialog({ action, o, t, onClose, onDone }: {
       </label>
       <ErrorBox error={error} />
       <div className="row">
-        <button className={action === 'flag' ? 'danger' : 'primary'} disabled={busy} onClick={run}>{titles[action]}</button>
+        <BusyButton className={action === 'flag' ? 'danger' : 'primary'} busy={busy} onClick={run}>{titles[action]}</BusyButton>
         <button onClick={onClose}>Cancel</button>
       </div>
     </Modal>
