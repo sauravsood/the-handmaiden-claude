@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { supabase } from '../lib/supabase';
-import { ErrorBox } from '../components/ui';
+import { BusyButton, ErrorBox } from '../components/ui';
 
 export function AdminLogin() {
   const { session } = useAuth();
@@ -37,7 +37,7 @@ export function AdminLogin() {
               <input id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
             <ErrorBox error={error} />
-            <button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+            <BusyButton className="primary" busy={busy} busyLabel="Sending…">Email me a sign-in link</BusyButton>
           </>
         )}
         <p className="muted" style={{ fontSize: 13 }}>Workers sign in by scanning the QR code an admin gives them.</p>

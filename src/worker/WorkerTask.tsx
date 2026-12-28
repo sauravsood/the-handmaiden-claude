@@ -120,12 +120,14 @@ export function WorkerTask({ o, t, today, comments, queued, onDone, onBack }: {
 /** Reads the task aloud in the worker's language. Tap again to stop. */
 export function SpeakButton({ t, className }: { t: TaskFull; className: string }) {
   const { member } = useMe();
-  const speaking = useSpeaking() === t.id;
+  const phase = useSpeaking(t.id);
+  const speaking = phase !== null;
   return (
-    <button className={`${className}${speaking ? ' speaking' : ''}`} aria-pressed={speaking}
-      aria-label={speaking ? 'Stop' : 'Listen'}
+    <button className={`${className}${phase === 'speaking' ? ' speaking' : ''}${phase === 'loading' ? ' speak-loading' : ''}`}
+      aria-pressed={speaking} aria-busy={phase === 'loading'}
+      aria-label={phase === 'loading' ? 'Loading, tap to stop' : speaking ? 'Stop' : 'Listen'}
       onClick={(e) => { e.stopPropagation(); speakTask(t, member.language); }}>
-      🔊
+      <span className="speak-icon" aria-hidden="true">🔊</span>
     </button>
   );
 }

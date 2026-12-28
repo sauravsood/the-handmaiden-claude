@@ -94,10 +94,16 @@ function voiceFor(lang: Lang): SpeechSynthesisVoice | undefined {
 
 export const canSpeak = Boolean(synth);
 
-/** Who is speaking now, so every speaker button can show it. */
+/** Which task the speaker is on, and whether its voice has started yet. */
+export type SpeakState = { id: string; phase: 'loading' | 'speaking' } | null;
+let state: SpeakState = null;
 let current: string | null = null;
-const listeners = new Set<(id: string | null) => void>();
-const setCurrent = (id: string | null) => { current = id; listeners.forEach((f) => f(id)); };
+const listeners = new Set<(s: SpeakState) => void>();
+const setCurrent = (id: string | null, phase: 'loading' | 'speaking' = 'loading') => {
+  current = id;
+  state = id ? { id, phase } : null;
+  listeners.forEach((f) => f(state));
+};
 
 export function stopSpeaking() {
   synth?.cancel();
@@ -125,16 +131,18 @@ export async function speakTask(t: TaskFull, lang: Lang | null | undefined): Pro
   const v = voiceFor(s.lang);
   if (v) u.voice = v;
   u.rate = 0.9;
+  // The button shows a loader from the tap until the voice actually starts.
+  u.onstart = () => { if (current === t.id) setCurrent(t.id, 'speaking'); };
   u.onend = u.onerror = () => { if (current === t.id) setCurrent(null); };
   synth.speak(u);
 }
 
-/** The id of the task being read aloud, or null. */
-export function useSpeaking(): string | null {
-  const [id, setId] = useState(current);
+/** Whether this task is loading its voice, being read aloud, or neither. */
+export function useSpeaking(taskId: string): 'loading' | 'speaking' | null {
+  const [s, setS] = useState(state);
   useEffect(() => {
-    listeners.add(setId);
-    return () => { listeners.delete(setId); };
+    listeners.add(setS);
+    return () => { listeners.delete(setS); };
   }, []);
-  return id;
+  return s?.id === taskId ? s.phase : null;
 }

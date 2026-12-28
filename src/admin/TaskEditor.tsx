@@ -8,7 +8,7 @@ import {
 import { todayIn } from '../lib/dates';
 import { errorText, must, supabase } from '../lib/supabase';
 import type { Label, Member, Occurrence } from '../lib/types';
-import { Avatar, ErrorBox, Loading, PhotoInput, PhotoRefImg, PRIORITY_LABEL, SLOT_ICON, SLOT_LABEL } from '../components/ui';
+import { Avatar, BusyButton, ErrorBox, Loading, PhotoInput, PhotoRefImg, PRIORITY_LABEL, SLOT_ICON, SLOT_LABEL } from '../components/ui';
 import { SchedulePicker } from './SchedulePicker';
 import { taskIcon } from '../lib/taskIcon';
 
@@ -287,7 +287,7 @@ export function TaskEditor() {
 
       <ErrorBox error={error} />
       <div className="row">
-        <button className="primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : draft.workerIds.length > 1 ? `Create ${draft.workerIds.length} tasks` : 'Create task'}</button>
+        <BusyButton className="primary" busy={busy} busyLabel="Saving…">{editing ? 'Save changes' : draft.workerIds.length > 1 ? `Create ${draft.workerIds.length} tasks` : 'Create task'}</BusyButton>
       </div>
     </form>
   );

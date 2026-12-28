@@ -8,7 +8,7 @@ import { describeSchedule, formatDay, nextFloatingAfter, pendingDueDatesBetween 
 import { errorText, supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import type { Member, Occurrence, TaskFull } from '../lib/types';
-import { Avatar, ErrorBox, Loading, Photo, PriorityPill, SLOT_ICON } from '../components/ui';
+import { Avatar, BusyButton, ErrorBox, Loading, Photo, PriorityPill, SLOT_ICON } from '../components/ui';
 import { STATUS_FILTERS, taskStatus, type TaskStatus } from './taskStatus';
 
 type Tab = 'all' | 'upcoming' | 'overdue' | 'archived';
@@ -157,7 +157,7 @@ function TaskList({ tasks, byId, labels, archived, onChange, statusById, filtere
           <>
             {t.task_labels.map((l) => <span key={l.label_id} className="pill">{labelName.get(l.label_id)}</span>)}
             {archived && (
-              <button className="small" onClick={async (e) => { e.preventDefault(); await restoreTask(t.id); onChange(); }}>Restore</button>
+              <BusyButton className="small" onClick={async (e) => { e.preventDefault(); await restoreTask(t.id); await onChange(); }}>Restore</BusyButton>
             )}
           </>
         } />
@@ -244,7 +244,7 @@ function Overdue({ occ, byId, taskById, onChange }: {
   if (!occ.length) return <div className="list"><div className="empty">Nothing overdue.</div></div>;
   const skip = async (id: string) => {
     const { error: e } = await supabase.rpc('skip_occurrence', { p_id: id, p_reason: 'Skipped from overdue list' });
-    if (e) setError(errorText(new Error(e.message))); else onChange();
+    if (e) setError(errorText(new Error(e.message))); else await onChange();
   };
   return (
     <div className="stack">
@@ -254,7 +254,7 @@ function Overdue({ occ, byId, taskById, onChange }: {
           const t = taskById.get(o.task_id)!;
           return (
             <TaskRow key={o.id} t={t} worker={byId.get(o.worker_id)} sub={<>Due {formatDay(o.due_date)}{o.attempt > 1 ? ' · sent back for a redo' : ''}</>}
-              right={<button className="small" onClick={(e) => { e.preventDefault(); skip(o.id); }}>Skip</button>} />
+              right={<BusyButton className="small" onClick={(e) => { e.preventDefault(); return skip(o.id); }}>Skip</BusyButton>} />
           );
         })}
       </div>

@@ -8,7 +8,7 @@ import { uploadPhoto } from '../lib/media';
 import { errorText, must, supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import type { Invite, Member } from '../lib/types';
-import { Avatar, ErrorBox, Loading, Modal, PhotoInput } from '../components/ui';
+import { Avatar, BusyButton, ErrorBox, Loading, Modal, PhotoInput, useBusy } from '../components/ui';
 import { PicturePin, pinIcons } from '../components/PicturePin';
 import { LANG_NAMES, type Lang } from '../lib/lang';
 
@@ -67,7 +67,7 @@ export function PeoplePage() {
             <div key={i.id} className="item">
               <span className="avatar">✉</span>
               <div className="grow"><div className="title">{i.email}</div><small>Invited {formatDateTime(i.created_at, household.timezone)}, not signed in yet</small></div>
-              <button className="small ghost" onClick={async () => { await supabase.from('admin_invites').delete().eq('id', i.id); d.reload(); }}>Cancel</button>
+              <BusyButton className="small ghost" onClick={async () => { await supabase.from('admin_invites').delete().eq('id', i.id); await d.reload(); }}>Cancel</BusyButton>
             </div>
           ))}
         </div>
@@ -84,6 +84,7 @@ function InviteForm({ householdId, myId, onDone }: { householdId: string; myId: 
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const [busy, run] = useBusy();
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
     const em = email.trim().toLowerCase();
@@ -95,11 +96,11 @@ function InviteForm({ householdId, myId, onDone }: { householdId: string; myId: 
     onDone();
   };
   return (
-    <form className="card stack" onSubmit={invite}>
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); void run(invite)(e); }}>
       <h3>Invite an admin</h3>
       <div className="row">
         <input id="inv-email" type="email" required placeholder="name@example.com" className="grow" style={{ width: 'auto' }} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button className="primary">Invite</button>
+        <BusyButton className="primary" busy={busy}>Invite</BusyButton>
       </div>
       {sent && <div className="notice">Ask {sent} to open <strong>{window.location.origin}/admin</strong> and sign in with that email. They join automatically.</div>}
       <ErrorBox error={error} />
@@ -164,7 +165,7 @@ function AddWorker({ onClose, onCreated }: { onClose: () => void; onCreated: (w:
       </div>
       <ErrorBox error={error} />
       <div className="row">
-        <button className="primary" disabled={busy} onClick={create}>{busy ? 'Adding…' : 'Add worker'}</button>
+        <BusyButton className="primary" busy={busy} onClick={create} busyLabel="Adding…">Add worker</BusyButton>
         <button onClick={onClose}>Cancel</button>
       </div>
     </Modal>
@@ -200,7 +201,7 @@ export function WorkerQR({ worker }: { worker: Member }) {
       <div className="stack">
         <p>Creating a new QR code stops any earlier QR code from working. Phones that are already signed in stay signed in.</p>
         <ErrorBox error={error} />
-        <div><button className="primary" onClick={make}>Create QR code</button></div>
+        <div><BusyButton className="primary" onClick={make} busyLabel="Creating…">Create QR code</BusyButton></div>
       </div>
     );
   }

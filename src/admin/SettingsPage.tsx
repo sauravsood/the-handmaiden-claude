@@ -5,7 +5,7 @@ import { formatDateTime } from '../lib/dates';
 import { must, supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import type { Activity } from '../lib/types';
-import { ErrorBox, Loading } from '../components/ui';
+import { BusyButton, ErrorBox, Loading, useBusy } from '../components/ui';
 
 const ACTION: Record<string, string> = {
   task_created: 'created a task', task_edited: 'edited a task', task_archived: 'archived a task',
@@ -30,6 +30,7 @@ export function SettingsPage() {
     return { labels, members: new Map(members.map((m) => [m.id, m.display_name])), activity, titles: new Map(titles.map((t) => [t.id, t.title])) };
   }, []);
 
+  const [saving, runSave] = useBusy();
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error: err } = await supabase.from('households').update({ name: name.trim(), timezone: tz.trim() }).eq('id', household.id);
@@ -40,14 +41,14 @@ export function SettingsPage() {
     <div className="stack lg" style={{ maxWidth: 760 }}>
       <div className="page-head">
         <h1>Settings</h1>
-        <div className="row"><span className="muted">{member?.display_name}</span><button onClick={signOut}>Sign out</button></div>
+        <div className="row"><span className="muted">{member?.display_name}</span><BusyButton onClick={signOut}>Sign out</BusyButton></div>
       </div>
-      <form className="card stack" onSubmit={save}>
+      <form className="card stack" onSubmit={(e) => { e.preventDefault(); void runSave(save)(e); }}>
         <h2>Household</h2>
         <label className="field"><span>Name</span><input id="st-name" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} /></label>
         <label className="field"><span>Time zone (decides when each day starts)</span><input id="st-tz" value={tz} onChange={(e) => { setTz(e.target.value); setSaved(false); }} /></label>
         <ErrorBox error={error} />
-        <div className="row"><button className="primary">Save</button>{saved && <span className="muted">Saved</span>}</div>
+        <div className="row"><BusyButton className="primary" busy={saving}>Save</BusyButton>{saved && <span className="muted">Saved</span>}</div>
       </form>
 
       {d.loading && !d.data ? <Loading /> : d.data && (
@@ -59,7 +60,7 @@ export function SettingsPage() {
               {d.data.labels.map((l) => (
                 <span key={l.id} className="chip row" style={{ gap: 6 }}>
                   {l.name}
-                  <button className="ghost small" aria-label={`Delete ${l.name}`} onClick={async () => { await supabase.from('labels').delete().eq('id', l.id); d.reload(); }}>✕</button>
+                  <BusyButton className="ghost small" aria-label={`Delete ${l.name}`} onClick={async () => { await supabase.from('labels').delete().eq('id', l.id); await d.reload(); }}>✕</BusyButton>
                 </span>
               ))}
             </div>

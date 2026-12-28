@@ -578,3 +578,57 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 .rc-actions { display: flex; gap: 8px; }
 .rc-actions > * { flex: 1; min-height: 44px; justify-content: center; text-align: center; }
+
+/* ==========================================================================
+   Loaders
+   ========================================================================== */
+/* A ring with a soft fading tail, drawn in the current text colour. */
+.spinner {
+  display: inline-block; flex: none; width: 1.05em; height: 1.05em; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 8%, color-mix(in srgb, currentColor 25%, transparent) 30%, currentColor 100%);
+  /* Ring thickness scales with the spinner's size. */
+  -webkit-mask: radial-gradient(farthest-side, transparent 75%, #000 77%);
+  mask: radial-gradient(farthest-side, transparent 75%, #000 77%);
+  animation: spin 0.8s linear infinite;
+  vertical-align: -0.15em;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Page or panel loading its data. */
+.loading {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 56px 20px; color: var(--muted); font-size: 14px; font-weight: 500;
+  animation: loading-in 0.3s ease-out 0.12s both; /* stays hidden for quick loads */
+}
+.loading .spinner { color: var(--accent); }
+.worker .loading { min-height: 60vh; }
+.worker .loading > span:last-child { display: none; } /* workers get the picture, not the word */
+.worker .loading .spinner { width: 56px; height: 56px; }
+@keyframes loading-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* A button whose action is running: stays readable, shows the spinner. */
+button.busy, button.busy:disabled { opacity: 0.85; cursor: progress; }
+
+/* Speaker fetching its voice: a ring that chases round the button's own shape, the icon dimmed. */
+@property --spin-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.speak-loading { position: relative; }
+.speak-loading .speak-icon { opacity: 0.35; animation: speak-breathe 1.2s ease-in-out infinite; }
+.speak-loading::after {
+  content: ''; position: absolute; inset: -5px; padding: 3.5px; border-radius: 999px; pointer-events: none;
+  background: conic-gradient(from var(--spin-a), transparent 0 20%, color-mix(in srgb, var(--accent) 35%, transparent) 55%, var(--accent) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: spin-a 0.9s linear infinite;
+}
+.w-back.speak-loading::after { border-radius: 25px; }
+.w-back.speak-loading[aria-pressed='true'] { background: var(--surface); box-shadow: var(--shadow); }
+@keyframes spin-a { to { --spin-a: 360deg; } }
+@keyframes speak-breathe { 50% { opacity: 0.7; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .speak-loading::after { animation-duration: 2.4s; }
+  .speak-loading .speak-icon { animation: none; }
+}
+#root > .loading { min-height: 100vh; min-height: 100dvh; }
+.pin-loading { color: var(--accent); display: grid; place-items: center; height: 56px; }

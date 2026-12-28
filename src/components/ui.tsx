@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { useSignedUrl } from '../lib/media';
 import type { PhotoRef } from '../lib/data';
 import type { Member, Occurrence } from '../lib/types';
@@ -48,8 +48,63 @@ export function ErrorBox({ error }: { error: string | null | undefined }) {
   return error ? <div className="error" role="alert">{error}</div> : null;
 }
 
-export function Loading() {
-  return <div className="empty">Loading…</div>;
+/** A small spinning ring in the current text colour. */
+export function Spinner({ size }: { size?: number }) {
+  const style = size ? { width: size, height: size } : undefined;
+  return <span className="spinner" style={style} aria-hidden="true" />;
+}
+
+/** Full-area loader for a page or panel that is fetching its data. */
+export function Loading({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <div className="loading" role="status" aria-live="polite">
+      <Spinner size={34} />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+/** Wraps an async handler so `busy` is true while it runs; repeat calls meanwhile are ignored. */
+export function useBusy() {
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const run = <A extends unknown[]>(fn: (...a: A) => Promise<unknown>) => async (...a: A) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try { await fn(...a); } finally { running.current = false; setBusy(false); }
+  };
+  return [busy, run] as const;
+}
+
+/**
+ * A button that shows a spinner and blocks double taps while its click
+ * handler's promise runs. Pass `busy` to drive it from outside instead.
+ */
+export function BusyButton({ onClick, busy: busyProp, busyLabel, children, disabled, className, ...rest }:
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
+    onClick?: (e: MouseEvent<HTMLButtonElement>) => unknown;
+    busy?: boolean;
+    /** Text to show while busy; defaults to the button's own label. */
+    busyLabel?: ReactNode;
+  }) {
+  const [own, setOwn] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  const busy = busyProp ?? own;
+  return (
+    <button {...rest} className={`${className ?? ''}${busy ? ' busy' : ''}`.trim() || undefined}
+      disabled={disabled || busy} aria-busy={busy || undefined}
+      onClick={onClick && (async (e) => {
+        const r = onClick(e);
+        if (!(r instanceof Promise)) return;
+        setOwn(true);
+        try { await r; } finally { if (alive.current) setOwn(false); }
+      })}>
+      {busy && <Spinner />}
+      {busy && busyLabel !== undefined ? busyLabel : children}
+    </button>
+  );
 }
 
 export const PRIORITY_LABEL: Record<number, string> = { 1: 'P1 urgent', 2: 'P2 high', 3: 'P3 medium', 4: 'P4 normal' };

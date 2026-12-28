@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../auth';
 import { supabase, errorText } from '../lib/supabase';
-import { ErrorBox } from '../components/ui';
+import { BusyButton, ErrorBox } from '../components/ui';
 
 export function Onboarding() {
   const { session, reload, signOut } = useAuth();
@@ -28,7 +28,7 @@ export function Onboarding() {
         <label className="field"><span>Household name</span><input id="ob-home" required placeholder="Sood home" value={home} onChange={(e) => setHome(e.target.value)} /></label>
         <label className="field"><span>Time zone</span><input id="ob-tz" required value={tz} onChange={(e) => setTz(e.target.value)} /></label>
         <ErrorBox error={error} />
-        <button className="primary" disabled={busy}>Create household</button>
+        <BusyButton className="primary" busy={busy} busyLabel="Creating…">Create household</BusyButton>
         <button type="button" className="ghost" onClick={signOut}>Sign out</button>
       </form>
     </div>

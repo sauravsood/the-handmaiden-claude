@@ -8,7 +8,7 @@ import { formatDay } from '../lib/schedule';
 import { errorText, must, supabase } from '../lib/supabase';
 import { useAsync } from '../lib/useAsync';
 import type { Occurrence } from '../lib/types';
-import { Avatar, ErrorBox, Loading, Photo } from '../components/ui';
+import { Avatar, BusyButton, ErrorBox, Loading, Photo } from '../components/ui';
 
 export function ReviewQueue() {
   const { household } = useMe();
@@ -26,18 +26,18 @@ export function ReviewQueue() {
 
   const approve = async (id: string) => {
     const { error: e } = await supabase.rpc('review_occurrence', { p_id: id, p_decision: 'approved', p_comment: null });
-    if (e) setError(errorText(new Error(e.message))); else d.reload();
+    if (e) setError(errorText(new Error(e.message))); else await d.reload();
   };
   const approveAll = async () => {
     for (const o of d.data?.occ ?? []) await supabase.rpc('review_occurrence', { p_id: o.id, p_decision: 'approved', p_comment: null });
-    d.reload();
+    await d.reload();
   };
 
   return (
     <div className="stack lg">
       <div className="page-head">
         <h1>Review</h1>
-        {filter === 'pending' && (d.data?.occ.length ?? 0) > 1 && <button onClick={approveAll}>Approve all</button>}
+        {filter === 'pending' && (d.data?.occ.length ?? 0) > 1 && <BusyButton onClick={approveAll} busyLabel="Approving…">Approve all</BusyButton>}
       </div>
       <div className="tabs">
         <button className={filter === 'pending' ? 'on' : ''} onClick={() => setFilter('pending')}>Waiting for review</button>

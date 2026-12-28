@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { supabase, errorText } from '../lib/supabase';
-import { Avatar } from '../components/ui';
+import { Avatar, Loading, Spinner } from '../components/ui';
 import { PicturePin } from '../components/PicturePin';
 
 const KEY = 'handmaiden-link';
@@ -61,7 +61,7 @@ export function WorkerLink() {
     }
   };
 
-  if (info === undefined) return <div className="worker" />;
+  if (info === undefined) return <div className="worker"><Loading /></div>;
   if (!link || info === null) {
     return (
       <div className="worker center-page" style={{ textAlign: 'center' }}>
@@ -77,6 +77,7 @@ export function WorkerLink() {
         <h1 style={{ fontSize: 28 }}>{info.display_name}</h1>
         {state === 'wrong' && <div style={{ fontSize: 48 }} role="alert" aria-label="Wrong code">❌</div>}
         {state === 'error' && <div className="error">{error}</div>}
+        {state === 'busy' && <div className="pin-loading" role="status" aria-label="Signing in"><Spinner size={44} /></div>}
       </div>
       <PicturePin onComplete={submit} disabled={state === 'busy'} />
     </div>
